@@ -3,7 +3,7 @@
 <!DOCTYPE overlay PUBLIC "-//EGroupware GmbH//eTemplate 2.0//EN" "https://www.egroupware.org/etemplate2.0.dtd">
 <overlay>
     <et2-template  id="tracker.admin.cats" template="" lang="" group="0" version="1.9.003">
-        <grid width="100%" overflow="auto">
+        <grid width="100%">
             <columns>
                 <column width="100"/>
                 <column/>
@@ -205,7 +205,7 @@
         </grid>
     </et2-template>
     <et2-template  id="tracker.admin.staff" template="" lang="" group="0" version="1.5.001">
-        <grid width="100%" overflow="auto">
+        <grid width="100%">
             <columns>
                 <column width="100"/>
                 <column/>
@@ -231,7 +231,7 @@
         </grid>
     </et2-template>
     <et2-template  id="tracker.admin.config" template="" lang="" group="0" version="1.9.004">
-        <grid width="100%" overflow="auto">
+        <grid width="100%">
             <columns>
                 <column width="150"/>
                 <column/>
