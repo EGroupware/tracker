@@ -522,14 +522,15 @@ class tracker_bo extends tracker_so
 	/**
 	 * Read a tracker item
 	 *
-	 * Reimplemented to store the old status
+	 * Reimplemented to store the old status, and to only return tickets the user may see:
+	 * not private ones of others (deny_private()) and none the queue hides (deny_queue())
 	 *
 	 * @param array $keys array with keys in form internalName => value, may be a scalar value if only one key
 	 * @param string|array $extra_cols string or array of strings to be added to the SELECT, eg. "count(*) as num"
 	 * @param string $join sql to do a join, added as is after the table-name, eg. ", table2 WHERE x=y" or
 	 * @param int $user = null for which user to check, default current user
 	 * @param boolean $read_replies true: read replies, false: only set num_replies
-	 * @return array|boolean data if row could be retrived else False
+	 * @return array|boolean data if row could be retrived and the user may see it, else False
 	*/
 	function read($keys,$extra_cols='',$join='',$user=null, $read_replies=false)
 	{
@@ -541,7 +542,7 @@ class tracker_bo extends tracker_so
 
 			$this->data['old_status'] = $this->data['tr_status'];
 
-			if ($this->deny_private()) $ret = $this->data = false;
+			if ($this->deny_private() || $this->deny_queue(null, $user)) $ret = $this->data = false;
 		}
 		return $ret;
 	}
@@ -1111,6 +1112,54 @@ class tracker_bo extends tracker_so
 	}
 
 	/**
+	 * Check if the queue of the given or current ticket hides it from the user
+	 *
+	 * The rules the ticket list applies, for a single ticket:
+	 * - with queue ACL enabled, only the queue's users see its tickets (EGroupware admins see them all)
+	 * - the queue's "creator" restriction: only the ticket's creator sees it
+	 * - the queue's "group" restriction: only members of the ticket's group see it
+	 * - with both restrictions, being either is enough
+	 * Technicians and admins of the queue, and accounts the ticket is assigned to (directly or by
+	 * group), are never restricted, nor is a user the ticket itself grants read access to, nor a
+	 * system run (user 0). New tickets are not checked.
+	 *
+	 * @param ?array $data = null array with ticket or null for $this->data
+	 * @param int $user = null account_id or null for current user
+	 * @return boolean true = deny access, false = queue does not hide the ticket
+	 */
+	function deny_queue(?array $data=null, $user=null)
+	{
+		if (!$user) $user = $this->user;
+		if (!$data) $data = $this->data;
+		$tracker = $data['tr_tracker'] ?? null;
+		if (!$user || empty($data['tr_id']) || !$tracker || $this->is_technician($tracker, $user))
+		{
+			return false;
+		}
+		$memberships = $GLOBALS['egw']->accounts->memberships($user, true);
+		if (!empty($data['tr_assigned']) && array_intersect(array_merge($memberships, [$user]), (array)$data['tr_assigned']))
+		{
+			return false;
+		}
+		$is_current_user = $user == $GLOBALS['egw_info']['user']['account_id'];
+		$deny = $this->enabled_queue_acl_access && !$this->is_user($tracker, $user) &&
+			!($is_current_user && !empty($GLOBALS['egw_info']['user']['apps']['admin']));
+
+		$restrictions = $this->restrictions[$tracker] ?? [];
+		if (!$deny && (!empty($restrictions['creator']) || !empty($restrictions['group'])))
+		{
+			$deny = !(!empty($restrictions['creator']) && $data['tr_creator'] == $user ||
+				!empty($restrictions['group']) && in_array($data['tr_group'], $memberships));
+		}
+		// read access granted on the ticket itself
+		if ($deny && $is_current_user && $GLOBALS['egw']->acl->check('A'.$data['tr_id'], Acl::READ, 'tracker'))
+		{
+			$deny = false;
+		}
+		return $deny;
+	}
+
+	/**
 	 * Check what rights the current user has on a given or the current tracker item ($this->data) or a given tracker
 	 *
 	 * @param int $needed or'ed together: TRACKER_ADMIN|TRACKER_TECHNICIAN|TRACKER_ITEM_CREATOR|TRACKER_ITEM_ASSIGNEE
@@ -1154,6 +1203,12 @@ class tracker_bo extends tracker_so
 		{
 			$access = false;
 			$line = __LINE__.' (private)';
+		}
+		// tickets the queue hides from the user
+		elseif(!$check_only_tracker && $this->deny_queue($data,$user))
+		{
+			$access = false;
+			$line = __LINE__.' (queue)';
 		}
 		elseif ($needed & TRACKER_EVERYBODY)
 		{
@@ -1280,10 +1335,11 @@ class tracker_bo extends tracker_so
 	 * such a row in place of a tr_id.
 	 *
 	 * These are the full ticket rows plus the assignees, which is what the access check reads:
-	 * check_rights() looks at tr_creator, tr_group and tr_tracker, and deny_private() additionally
-	 * at tr_private and tr_assigned. What read() fetches beyond that - the bounties, the replies
-	 * and the see_restricted_replies flag they decide - costs a query per ticket each and is never
-	 * consulted by either, so it is left out. Do not use these rows for anything but that check.
+	 * check_rights() looks at tr_creator, tr_group and tr_tracker, deny_private() additionally
+	 * at tr_private and tr_assigned, and deny_queue() at tr_id, tr_tracker, tr_creator, tr_group
+	 * and tr_assigned. What read() fetches beyond that - the bounties, the replies and the
+	 * see_restricted_replies flag they decide - costs a query per ticket each and is never
+	 * consulted by any of them, so it is left out. Do not use these rows for anything but that check.
 	 *
 	 * @param int[] $ids
 	 * @return array tr_id => ticket pairs, tickets that do not exist are left out
