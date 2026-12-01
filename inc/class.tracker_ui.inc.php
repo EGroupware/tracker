@@ -135,6 +135,55 @@ class tracker_ui extends tracker_bo
 	}
 
 	/**
+	 * Show, and keep, a ticket's current values that the user cannot choose, as disabled options
+	 *
+	 * The edit dialog offers what the ticket's queue offers and the user may choose: a queue the
+	 * user is not a user of, or a status, category, version or resolution of another queue, would
+	 * otherwise show as empty and fail validation on saving. Assignees are checked against the whole
+	 * staff of the queue, as the dialog only lists the first of them. tracker_bo::check_changes()
+	 * only checks values that changed, so a value kept this way saves.
+	 *
+	 * @param array &$sel_options
+	 * @param array $content
+	 * @param int|array $tracker queue of the ticket
+	 */
+	protected function add_current_options(array &$sel_options, array $content, $tracker)
+	{
+		// tr_status is a reference to the labels the history uses: do not change those
+		$status = $sel_options['tr_status'];
+		unset($sel_options['tr_status']);
+		$sel_options['tr_status'] = $status;
+
+		foreach(['tr_tracker', 'cat_id', 'tr_version', 'tr_resolution', 'tr_status'] as $name)
+		{
+			$value = $content[$name] ?? null;
+			// 0 is no queue or category, not a value to show
+			if (is_array($value) || $value === null || $value === '' || (string)$value === '0' || !is_array($sel_options[$name] ?? null) ||
+				array_key_exists($value, $sel_options[$name]))
+			{
+				continue;
+			}
+			$label = $name === 'tr_status' && isset(self::$stati[$value]) ? lang(self::$stati[$value]) :
+				Api\Categories::id2name($value);
+			$sel_options[$name][$value] = ['value' => (string)$value, 'label' => $label ?: '#'.$value, 'disabled' => true];
+		}
+
+		if (!empty($content['tr_assigned']) && is_array($sel_options['tr_assigned'] ?? null))
+		{
+			$staff = $this->get_staff($tracker, $this->allow_assign_groups,
+				$this->allow_assign_users ? 'usersANDtechnicians' : 'technicians');
+			foreach((array)$content['tr_assigned'] as $account_id)
+			{
+				if ($account_id && !isset($sel_options['tr_assigned'][$account_id]) && !isset($staff[$account_id]))
+				{
+					$sel_options['tr_assigned'][$account_id] = ['value' => (string)$account_id,
+						'label' => Api\Accounts::username($account_id), 'disabled' => true];
+				}
+			}
+		}
+	}
+
+	/**
 	 * Edit a tracker item in a popup
 	 *
 	 * @param array $content =null eTemplate content
@@ -781,6 +830,8 @@ class tracker_ui extends tracker_bo
 			$content['tr_group'] = $this->default_group[$content['tr_tracker']] ?: $this->default_group[0] ?: $GLOBALS['egw_info']['user']['account_primary_group'] ?: $content['tr_group'];
 		}
 
+		$this->add_current_options($sel_options, $content, $tracker);
+
 		foreach($this->field2history as $field => $status)
 		{
 			$sel_options['status'][$status] = $this->field2label[$field];
@@ -1167,6 +1218,11 @@ class tracker_ui extends tracker_bo
 			if($this->check_rights($this->field_acl['tr_group'], null, $row))
 			{
 				$rows[$n]['class'] .= 'group_action';
+			}
+			// moving a ticket needs the right in the queue it is in, see tracker_bo::check_changes()
+			if($this->check_rights($this->field_acl['tr_tracker'], null, $row, null, 'tr_tracker'))
+			{
+				$rows[$n]['class'] .= ' queue_action';
 			}
 			switch ($this->enabled_color_code_for)
 			{
@@ -1887,6 +1943,8 @@ width:100%;
 						'prefix' => 'tracker_',
 						'children' => $this->trackers,
 						'enabled' => count($this->trackers) >= 1,
+						// only on tickets the user may move, see get_rows()
+						'enableClass' => 'queue_action',
 						'hideOnDisabled' => true,
 						'icon' => 'tracker/navbar',
 						'onExecute' => 'javaScript:app.tracker.ajax_action',
