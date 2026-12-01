@@ -52,6 +52,8 @@ class tracker_import_csv extends importexport_basic_import_csv
 	{
 		// fetch the bo
 		$this->bo = new tracker_bo();
+		// the values come from the import definition, not from what the edit dialog offers
+		$this->bo->skip_change_checks = true;
 
 		// Get the tracker for changes
 		$this->tracking = new tracker_tracking($this->bo);

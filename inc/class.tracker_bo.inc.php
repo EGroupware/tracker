@@ -547,6 +547,78 @@ class tracker_bo extends tracker_so
 	}
 
 	/**
+	 * Skip check_changes(), for a caller that sets values it vouches for itself
+	 *
+	 * Set by the CSV import, which takes its values from an import definition.
+	 *
+	 * @var bool
+	 */
+	public $skip_change_checks = false;
+
+	/**
+	 * Check the changes to an existing ticket that the field rights do not cover
+	 *
+	 * The field rights (readonlys_from_acl()) are evaluated on the new data, as the edit dialog
+	 * shows the fields of the queue a ticket is moved to.  On top of them:
+	 * - moving a ticket to another queue needs the right to do so in the queue it is in, and
+	 *   the new queue has to be one of the user's queues
+	 * - a changed category, version, resolution or status has to be one the ticket's queue offers,
+	 *   and newly assigned accounts have to be assignable in it - what the edit dialog offers
+	 * - "No notifications" needs its field right
+	 *
+	 * System runs (user 0: escalations, closing pending tickets, the mail handler for unknown
+	 * senders), EGroupware admins and callers setting $skip_change_checks are not checked.
+	 *
+	 * @param array $old stored ticket
+	 * @param string[] $changed changed fields
+	 * @return string|null name of the first field changed without being allowed to, or null
+	 */
+	protected function check_changes(array $old, array $changed) : ?string
+	{
+		if ($this->user === 0 || $this->skip_change_checks || !empty($GLOBALS['egw_info']['user']['apps']['admin']))
+		{
+			return null;
+		}
+		$tracker = $this->data['tr_tracker'];
+		if (in_array('tr_tracker', $changed) &&
+			(!$this->check_rights($this->field_acl['tr_tracker'], null, $old, null, 'tr_tracker') ||
+				!isset($this->get_tracker_labels('tracker')[$tracker])))
+		{
+			return 'tr_tracker';
+		}
+		$offered = [
+			'cat_id'        => fn() => $this->get_tracker_labels('cat', $tracker),
+			'tr_version'    => fn() => $this->get_tracker_labels('version', $tracker),
+			'tr_resolution' => fn() => $this->get_tracker_labels('resolution', $tracker),
+			'tr_status'     => fn() => $this->get_tracker_stati($tracker),
+		];
+		foreach($offered as $field => $options)
+		{
+			if (in_array($field, $changed) && !empty($this->data[$field]) &&
+				!array_key_exists($this->data[$field], $options()))
+			{
+				return $field;
+			}
+		}
+		if (in_array('tr_assigned', $changed) &&
+			($added = array_diff(array_map('strval', (array)$this->data['tr_assigned']), array_map('strval', (array)$old['tr_assigned']))))
+		{
+			$staff = array_map('strval', array_keys($this->get_staff($tracker, $this->allow_assign_groups,
+				$this->allow_assign_users ? 'usersANDtechnicians' : 'technicians')));
+			if (array_diff($added, $staff))
+			{
+				return 'tr_assigned';
+			}
+		}
+		if (!empty($this->data['no_notifications']) &&
+			!$this->check_rights($this->field_acl['no_notifications'], null, null, null, 'no_notifications'))
+		{
+			return 'no_notifications';
+		}
+		return null;
+	}
+
+	/**
 	 * saves the content of data to the db
 	 *
 	 * @param array $keys if given $keys are copied to data before saveing => allows a save as
@@ -620,6 +692,11 @@ class tracker_bo extends tracker_so
 					//error_log(__METHOD__.__LINE__.' Field:'.$field.'->'.array2string($readonlys).function_backtrace());
 					return $field;
 				}
+			}
+			// changes the field rights above do not cover
+			if (($field = $this->check_changes($old, (array)$changed)))
+			{
+				return $field;
 			}
 
 			// Auto-assign if category changed & noone assigned
