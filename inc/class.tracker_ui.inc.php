@@ -325,52 +325,6 @@ class tracker_ui extends tracker_bo
 					return $this->index(null,$this->data['tr_tracker'],$msg);
 				}
 			}
-			// on resticted trackers, check if the user has read access, OvE, 20071012
-			$restrict = false;
-			if($this->data['tr_id'])
-			{
-				if (!$this->is_staff($this->data['tr_tracker']) &&	// user has to be staff or
-					!array_intersect($this->data['tr_assigned'],	// he or a group he is a member of is assigned
-						array_merge((array)$this->user,$GLOBALS['egw']->accounts->memberships($this->user,true))))
-				{
-					// if we have group OR creator restrictions
-					if ($this->restrictions[$this->data['tr_tracker']]['creator'] ||
-						$this->restrictions[$this->data['tr_tracker']]['group'])
-					{
-						// we need to be creator OR group member
-						if (!($this->restrictions[$this->data['tr_tracker']]['creator'] &&
-								$this->data['tr_creator'] == $this->user ||
-							$this->restrictions[$this->data['tr_tracker']]['group'] &&
-								in_array($this->data['tr_group'], $GLOBALS['egw']->accounts->memberships($this->user,true))))
-						{
-							$restrict = true;	// if not --> no access
-						}
-					}
-					// Check queue access if enabled and that no has access to queue 0 (All)
-					if ($this->enabled_queue_acl_access && !$this->trackers[$this->data['tr_tracker']] && !$this->is_user(0,$this->user))
-					{
-						$restrict = true;
-					}
-					// Check for specific access
-					if($GLOBALS['egw']->acl->check('A'.$this->data['tr_id'], Acl::READ, 'tracker'))
-					{
-						$restrict = false;
-					}
-				}
-			}
-			if ($restrict)
-			{
-				$msg = lang('Permission denied !!!');
-				if ($popup)
-				{
-					EGroupware\Api\Framework::window_close($msg);
-				}
-				else
-				{
-					unset($_GET['tr_id']);	// in case it's still set
-					return $this->index(null,$this->data['tr_tracker'],$msg);
-				}
-			}
 		}
 		else	// submitted form
 		{

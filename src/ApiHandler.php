@@ -658,7 +658,7 @@ class ApiHandler extends Api\CalDAV\Handler
 			return Api\Db::strip_array_keys($this->bo->data, 'tr_');
 		}
 		// tracker_bo::read() returns false both when the id genuinely doesn't exist AND when it
-		// does but deny_private() hides it - the base Handler needs null vs. false to tell 404
+		// does but deny_private() or deny_queue() hides it - the base Handler needs null vs. false to tell 404
 		// from 403 apart, so check raw existence (bypassing the privacy filter) to distinguish them
 		if (!$GLOBALS['egw']->db->select(\tracker_so::TRACKER_TABLE, 'tr_id', ['tr_id' => $id],
 			__LINE__, __FILE__, false, '', 'tracker')->fetchColumn())
