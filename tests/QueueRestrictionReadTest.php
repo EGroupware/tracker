@@ -245,11 +245,45 @@ class QueueRestrictionReadTest extends LoggedInTest
 		$this->assertNotEmpty($bo->read($this->tr_id), 'system runs (user 0) are not restricted');
 	}
 
-	public function testTicketGrantShowsRestrictedTicket()
+	public function testShareLinkShowsRestrictedTicket()
 	{
+		if (!class_exists(\EGroupware\Stylite\Link\Sharing::class))
+		{
+			$this->markTestSkipped('Sharing entries is EPL only (stylite)');
+		}
 		$this->restrict(['creator' => true]);
-		$this->setAcl('tracker', 'A' . $this->tr_id, $this->me, Api\Acl::READ);
-		$this->assertNotEmpty((new \tracker_bo())->read($this->tr_id), 'read access granted on the ticket itself');
+		$this->assertEmpty((new \tracker_bo())->read($this->tr_id), 'control: restricted ticket is hidden');
+
+		// open an entry-share link of the ticket in this session, as Api\Sharing::login() does
+		$db = $GLOBALS['egw']->db;
+		$token = bin2hex(random_bytes(12));
+		$db->insert('egw_sharing', [
+			'share_token' => $token, 'share_path' => 'tracker::'.$this->tr_id, 'share_owner' => $this->creator,
+			'share_writable' => 0, 'share_created' => new Api\DateTime('now'), 'share_modified' => new Api\DateTime('now'),
+		], false, __LINE__, __FILE__, 'api');
+		$share = $db->select('egw_sharing', '*', ['share_token' => $token], __LINE__, __FILE__)->fetch();
+		$backup = $GLOBALS['egw']->sharing ?? null;
+		$GLOBALS['egw']->sharing = [$token => Api\Sharing::factory($share)];
+		try
+		{
+			$this->assertNotEmpty((new \tracker_bo())->read($this->tr_id), 'the share link opens the ticket');
+
+			// the ticket's files only with a link including them (tracker_bo::file_access() caches per ticket)
+			$files = function()
+			{
+				return (new Api\Vfs\Links\StreamWrapper())->check_extended_acl(
+					Api\Vfs\Links\StreamWrapper::PREFIX.'/apps/tracker/'.$this->tr_id, Api\Vfs::READABLE);
+			};
+			$this->assertTrue(Api\Link::file_access('tracker', $this->tr_id), 'entry level');
+			$this->assertFalse((bool)$files(), 'link without files: no files');
+			$db->update('egw_sharing', ['share_writable' => Api\Link\Sharing::SHARE_FILES], ['share_token' => $token], __LINE__, __FILE__);
+			$this->assertTrue((bool)$files(), 'link with files');
+		}
+		finally
+		{
+			if (isset($backup)) $GLOBALS['egw']->sharing = $backup; else unset($GLOBALS['egw']->sharing);
+			$db->delete('egw_sharing', ['share_token' => $token], __LINE__, __FILE__);
+		}
 	}
 
 	public function testAssigneeReadsTicketOfQueueTheyAreNoUserOf()

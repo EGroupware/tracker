@@ -1228,8 +1228,8 @@ class tracker_bo extends tracker_so
 			$deny = !(!empty($restrictions['creator']) && $data['tr_creator'] == $user ||
 				!empty($restrictions['group']) && in_array($data['tr_group'], $memberships));
 		}
-		// read access granted on the ticket itself
-		if ($deny && $is_current_user && $GLOBALS['egw']->acl->check('A'.$data['tr_id'], Acl::READ, 'tracker'))
+		// read access from an entry-share link of this ticket opened in this session
+		if ($deny && $is_current_user && (Api\Link\Sharing::session_rights('tracker', $data['tr_id']) & Acl::READ))
 		{
 			$deny = false;
 		}
@@ -1388,7 +1388,8 @@ class tracker_bo extends tracker_so
 
 		if (!$user) $user = $this->user;
 
-		if (!is_array($id))
+		// not cached for tickets with a share link in the session: their files may be shared or not, see Api\Link\Sharing::files_check()
+		if (!is_array($id) && !Api\Link\Sharing::session_has_link('tracker', $id))
 		{
 			$access =& $cache[$user][(int)$id][$check];
 		}
