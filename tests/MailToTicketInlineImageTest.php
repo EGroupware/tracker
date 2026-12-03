@@ -27,7 +27,7 @@ class MailToTicketAttachmentTestDouble extends MailHandlerTestDouble
 {
 	public array $attachmentContentByPartId = [];
 
-	function getAttachment($_uid, $_partID, $_winmail_nr=0, $_returnPart=true, $_stream=false, $_folder=null)
+	function getAttachment($_uid, $_partID, $_winmail_nr=0, $_returnPart=true, $_stream=false, $_folder=null, ?string $_accountId=null)
 	{
 		return ['attachment' => $this->attachmentContentByPartId[$_partID] ?? ''];
 	}
