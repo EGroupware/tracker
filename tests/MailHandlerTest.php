@@ -45,19 +45,19 @@ class MailHandlerTestDouble extends Mail
 		return $_string;
 	}
 
-	function getMessageHeader($_uid, $_partID = '', $decode = false, $preserveUnSeen = false, $_folder = '')
+	function getMessageHeader($_uid, $_partID = '', $decode = false, $preserveUnSeen = false, $_folder = '', ?string $_accountId = null)
 	{
 		return $this->headerData;
 	}
 
 	function getMessageBody($_uid, $_htmlOptions = '', $_partID = null, ?\Horde_Mime_Part $_structure = null,
-		$_preserveSeen = false, $_folder = '', &$calendar_part = null, ?bool $output_no_body = true)
+		$_preserveSeen = false, $_folder = '', &$calendar_part = null, ?bool $output_no_body = true, ?string $_accountId = null)
 	{
 		return $this->bodyParts;
 	}
 
 	function getMessageAttachments($_uid, $_partID = null, ?\Horde_Mime_Part $_structure = null,
-		$fetchEmbeddedImages = true, $fetchTextCalendar = false, $resolveTNEF = true, $_folder = '')
+		$fetchEmbeddedImages = true, $fetchTextCalendar = false, $resolveTNEF = true, $_folder = '', ?string $_accountId = null)
 	{
 		return $this->attachments;
 	}
