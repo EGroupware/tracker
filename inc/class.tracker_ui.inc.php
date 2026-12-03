@@ -2439,6 +2439,13 @@ width:100%;
 			return false;
 		}
 
+		// the rights are checked on the given ticket, so the reply has to belong to it
+		if((int)$this->db->select(self::REPLIES_TABLE, 'tr_id', ['reply_id' => (int)$comment_id],
+				__LINE__, __FILE__, false, '', 'tracker')->fetchColumn() !== (int)$tr_id)
+		{
+			return false;
+		}
+
 		if(!$this->check_rights($this->field_acl['edit_reply'], null, (int)$tr_id))
 		{
 			// Need to read ticket so we can get comment owner & verify
