@@ -60,6 +60,19 @@ class tracker_so extends Api\Storage
 	 * @var array
 	 */
 	var $non_db_cols = array('tr_assigned','reply_message','reply_visible');
+
+	/**
+	 * How search() filters private tickets for a non-admin user
+	 *
+	 * true: decided per queue of the tr_tracker filter (no queue filter = all queues of the user); private tickets
+	 * are listed to their creator, their assignees (directly or via a group) and the admins of their queue.
+	 * false: the previous rule, which escalations and mail reply matching keep: the last queue of the tr_tracker
+	 * filter decides for the whole query, without a queue filter private tickets are not filtered, and assignees
+	 * pass the queue's creator/group restrictions only when the private filter applies.
+	 *
+	 * @var bool
+	 */
+	var $private_acl_per_queue = true;
 	private tracker_comments $comments;
 
 	/**
@@ -232,12 +245,35 @@ class tracker_so extends Api\Storage
 		}
 		$join = $join_in && $join_in != 1 ? $join_in : '';
 
-		// private ACL: private items are only visible for create, assiged or tracker admins
+		// private ACL: private items are only visible for creator, assignees (directly or via a group) and queue admins,
+		// decided per queue of the filter (no queue filter = all queues of the user, as for the queue restrictions below):
+		// the queues the user administers are listed in $private_admin_queues
 		$need_private_acl = false;
-		foreach((array)($filter['tr_tracker'] ?? []) as $tr)
+		$private_admin_queues = [];
+		if ($this->user && method_exists($this,'is_admin') && !$this->private_acl_per_queue)
 		{
-			$need_private_acl = $this->user && method_exists($this,'is_admin') && !$this->is_admin($tr);
+			foreach((array)($filter['tr_tracker'] ?? []) as $tr)
+			{
+				$need_private_acl = !$this->is_admin($tr);
+			}
 		}
+		elseif ($this->user && method_exists($this,'is_admin'))
+		{
+			foreach(!empty($filter['tr_tracker']) ? (array)$filter['tr_tracker'] : array_keys($this->trackers) as $tr)
+			{
+				if ($this->is_admin($tr))
+				{
+					$private_admin_queues[] = $tr;
+				}
+				else
+				{
+					$need_private_acl = true;
+				}
+			}
+		}
+		// tickets assigned to the user or one of the user's groups (a subquery: an assignee filter limits the join below)
+		$assigned_to_user = self::TRACKER_TABLE.'.tr_id IN (SELECT tr_id FROM '.self::ASSIGNEE_TABLE.' WHERE tr_assigned IN ('.
+			implode(',', array_map('intval', array_merge([$this->user], $GLOBALS['egw']->accounts->memberships($this->user, true)))).'))';
 
 		if (is_array($filter) && array_key_exists('tr_assigned',$filter))
 		{
@@ -252,10 +288,6 @@ class tracker_so extends Api\Storage
 					$this->db->expression(self::ASSIGNEE_TABLE,array('tr_assigned' => $filter['tr_assigned']));
 			}
 			unset($filter['tr_assigned']);
-		}
-		elseif($need_private_acl)
-		{
-			$join .= ' LEFT JOIN '.self::ASSIGNEE_TABLE.' ON '.self::TRACKER_TABLE.'.tr_id='.self::ASSIGNEE_TABLE.'.tr_id';
 		}
 		// we sanitize here ourselves, as we modify $order_by below - but honor a caller which already
 		// opted out via disableSanitizeOrderBy(), eg. to pass a fixed, server-generated GROUP BY
@@ -307,8 +339,8 @@ class tracker_so extends Api\Storage
 		}
 		if($need_private_acl)
 		{
-			$filter[] = Api\Db\SqlFragment::raw('(tr_private=0 OR tr_creator=' . $this->user . ' OR tr_assigned IN (' . $this->user . ',' .
-				implode(',', $GLOBALS['egw']->accounts->memberships($this->user, true)) . '))');
+			$filter[] = Api\Db\SqlFragment::raw('(tr_private=0 OR tr_creator=' . (int)$this->user . ' OR ' . $assigned_to_user .
+				($private_admin_queues ? ' OR ' . $this->db->expression(self::TRACKER_TABLE, ['tr_tracker' => $private_admin_queues]) : '') . ')');
 		}
 		if(is_string($criteria) && $criteria)
 		{
@@ -419,11 +451,10 @@ class tracker_so extends Api\Storage
 						'tr_group' => $GLOBALS['egw']->accounts->memberships($this->user,true),
 					));
 				}
-				// allow assignee access if we are no admin ($need_private_acl) AND we have group/creator restrictions
-				if ($need_private_acl && ($creator_restrictions || $group_restrictions))
+				// assignees (directly or via a group) are not restricted by the queue's creator/group restrictions
+				if (($creator_restrictions || $group_restrictions) && ($this->private_acl_per_queue || $need_private_acl))
 				{
-					$to_or[] = 'tr_assigned IN ('.$this->user.','.
-						implode(',',$GLOBALS['egw']->accounts->memberships($this->user,true)).')';
+					$to_or[] = $assigned_to_user;
 				}
 				if ($to_or)
 				{
