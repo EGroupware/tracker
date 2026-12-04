@@ -341,6 +341,7 @@ class tracker_escalations extends Api\Storage\Base2
 		if (is_null(self::$tracker))
 		{
 			self::$tracker = new tracker_bo();
+			self::$tracker->private_acl_per_queue = false;	// escalations keep the previous private-ticket rule
 			self::$tracker->user = 0;
 		}
 		// $now is user-timezone based and fixed at construction, but the shared instance may outlive
@@ -521,6 +522,7 @@ class tracker_escalations extends Api\Storage\Base2
 		if (is_null(self::$tracker))
 		{
 			self::$tracker = new tracker_bo();
+			self::$tracker->private_acl_per_queue = false;	// escalations keep the previous private-ticket rule
 			self::$tracker->user = 0;
 		}
 
@@ -613,6 +615,7 @@ class tracker_escalations extends Api\Storage\Base2
 		if (is_null(self::$tracker))
 		{
 			self::$tracker = new tracker_bo();
+			self::$tracker->private_acl_per_queue = false;	// escalations keep the previous private-ticket rule
 			self::$tracker->user = 0;
 		}
 
@@ -663,6 +666,7 @@ class tracker_escalations extends Api\Storage\Base2
 		if (is_null(self::$tracker))
 		{
 				self::$tracker = new tracker_bo();
+				self::$tracker->private_acl_per_queue = false;	// escalations keep the previous private-ticket rule
 				self::$tracker->user = 0;
 		}
 		if(!is_object(self::$tracker->tracking))

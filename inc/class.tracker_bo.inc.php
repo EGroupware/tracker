@@ -1672,11 +1672,21 @@ class tracker_bo extends tracker_so
 	function link_titles( $ids )
 	{
 		$titles = array();
-		if (($tickets = $this->search(array('tr_id' => $ids),'tr_id,tr_tracker,tr_summary')))
+		if (($tickets = $this->search(array('tr_id' => $ids),'tr_id,tr_tracker,tr_summary,tr_private,tr_creator,tr_group')))
 		{
+			// search() by id alone does not apply the private / queue restrictions: check them like read() does
+			$assigned = [];
+			foreach($this->db->select(self::ASSIGNEE_TABLE, 'tr_id,tr_assigned', ['tr_id' => array_column($tickets, 'tr_id')],
+				__LINE__, __FILE__, false, '', 'tracker') as $row)
+			{
+				$assigned[$row['tr_id']][] = $row['tr_assigned'];
+			}
 			foreach($tickets as $ticket)
 			{
-				$titles[$ticket['tr_id']] = $this->link_title($ticket);
+				$ticket['tr_assigned'] = $assigned[$ticket['tr_id']] ?? [];
+				// false = no permission, as link_title() returns via read()
+				$titles[$ticket['tr_id']] = $this->deny_private($ticket) || $this->deny_queue($ticket) ? false :
+					$this->link_title($ticket);
 			}
 		}
 		// we assume all not returned tickets are not readable by the user, as we notify Link about each deleted ticket
@@ -2211,7 +2221,15 @@ class tracker_bo extends tracker_so
 			return 0;
 		} // nothing found that looks like an ID
 		//error_log(__METHOD__.array2string(array(0=>$tracker_id,1=>$subj)));
-		$trackerData = $this->search(array('tr_id' => $tracker_id), ['tr_id', 'tr_summary']);
+		// reply matching keeps the previous private-ticket rule of search()
+		$per_queue = $this->private_acl_per_queue;
+		$this->private_acl_per_queue = false;
+		try {
+			$trackerData = $this->search(array('tr_id' => $tracker_id), ['tr_id', 'tr_summary']);
+		}
+		finally {
+			$this->private_acl_per_queue = $per_queue;
+		}
 		if(is_numeric($tracker_id) && empty($trackerData)) // we have a numeric ID, but we could not find it in our database, is it external?
 		{
 			// we modify the subject as external tracker ids mess up our recognition of tracker ids
