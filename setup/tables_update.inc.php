@@ -720,7 +720,7 @@ function tracker_upgrade1_9_012()
  */
 function tracker_upgrade14_1()
 {
-	$GLOBALS['egw_setup']->db->update('egw_tracker', array('tr_private'=>0), array('tr_private IS NULL'), __LINE__, __FILE__, 'tracker');
+	$GLOBALS['egw_setup']->db->update('egw_tracker', array('tr_private'=>0), array(Api\Db\SqlFragment::raw('tr_private IS NULL')), __LINE__, __FILE__, 'tracker');
 
 	return $GLOBALS['setup_info']['tracker']['currentver'] = '14.1.001';
 }
@@ -732,7 +732,7 @@ function tracker_upgrade14_1()
  */
 function tracker_upgrade14_1_001()
 {
-	$GLOBALS['egw_setup']->db->update('egw_tracker', array('tr_private'=>0), array('tr_private IS NULL'), __LINE__, __FILE__, 'tracker');
+	$GLOBALS['egw_setup']->db->update('egw_tracker', array('tr_private'=>0), array(Api\Db\SqlFragment::raw('tr_private IS NULL')), __LINE__, __FILE__, 'tracker');
 
 	$GLOBALS['egw_setup']->oProc->AlterColumn('egw_tracker','tr_private',array(
 		'type' => 'int',
@@ -891,7 +891,7 @@ function tracker_upgrade23_1_002()
 	$rs = $GLOBALS['egw_setup']->db->select(
 		'egw_tracker',
 		['tr_modifier'],
-		$GLOBALS['egw_setup']->db->column_data_implode(' OR ', ['tr_startdate IS NOT NULL', 'tr_duedate IS NOT NULL']),
+		$GLOBALS['egw_setup']->db->column_data_implode(' OR ', [Api\Db\SqlFragment::raw('tr_startdate IS NOT NULL'), Api\Db\SqlFragment::raw('tr_duedate IS NOT NULL')]),
 		__LINE__, __FILE__, false,
 		'GROUP BY tr_modifier'
 	);
@@ -916,8 +916,8 @@ function tracker_upgrade23_1_002()
 			'egw_tracker',
 			['tr_id', 'tr_startdate', 'tr_duedate'],
 			['tr_modifier' => $user_id,
-			 '(' . $GLOBALS['egw_setup']->db->column_data_implode(' OR ', ['tr_startdate IS NOT NULL',
-																		   'tr_duedate IS NOT NULL']) . ')'
+			 Api\Db\SqlFragment::raw('(' . $GLOBALS['egw_setup']->db->column_data_implode(' OR ', [Api\Db\SqlFragment::raw('tr_startdate IS NOT NULL'),
+																		   Api\Db\SqlFragment::raw('tr_duedate IS NOT NULL')]) . ')')
 			],
 			__LINE__, __FILE__
 		);
