@@ -567,6 +567,13 @@ class ApiHandler extends Api\CalDAV\Handler
 			$retval = '201 Created';
 		}
 
+		// a new ticket, or one moved to another queue, must go into a queue of the user
+		if ((!is_array($old) || isset($ticket['tr_tracker']) && $ticket['tr_tracker'] != ($old['tr_tracker'] ?? $old['tracker'] ?? null)) &&
+			!array_key_exists($ticket['tr_tracker'], (array)$this->bo->trackers))
+		{
+			return '403 Forbidden';
+		}
+
 		// apply ETag precondition
 		if ($this->http_if_match)
 		{
