@@ -105,13 +105,20 @@ class tracker_merge extends Api\Storage\Merge
 	/**
 	 * Get tracker replacements
 	 *
+	 * Nothing for a ticket the user may not read: tracker_bo::read() refuses it, and then neither its
+	 * fields nor its comments are merged.
+	 *
 	 * @param int $id id of entry
 	 * @param string $prefix='' prefix like eg. 'erole'
-	 * @return array|boolean
+	 * @return array|boolean false if the ticket does not exist or the user may not read it
 	 */
 	public function tracker_replacements($id,$prefix='', &$content='')
 	{
 		$record = new tracker_egw_record($id);
+		if(!$record->get_record_array())
+		{
+			return false;
+		}
 		$info = array();
 
 		// Convert to human friendly values
