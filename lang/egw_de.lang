@@ -307,6 +307,10 @@ one day after	tracker	de	Einen Tag danach
 one day in advance	tracker	de	Einen Tag im Voraus
 only explicitly named users have read access (otherwise everyone)	tracker	de	Nur explizit benannte Benutzer haben Leserecht (ansonsten jeder)
 only for admins, technicians or assigned	tracker	de	Nur sichtbar für Administratoren, Techniker bzw. zugewiesenen Benutzern
+only the last comment	tracker	de	Nur der letzte Kommentar
+only the last comment by one of the assigned users	tracker	de	Nur der letzte Kommentar eines zugewiesenen Benutzers
+only the last comment by the creator	tracker	de	Nur der letzte Kommentar des Erstellers
+only the last public visible comment	tracker	de	Nur der letzte öffentlich sichtbare Kommentar
 open(status)	tracker	de	Offen
 order	tracker	de	Reihenfolge
 out of date	tracker	de	Nicht mehr aktuell

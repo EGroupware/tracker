@@ -307,6 +307,10 @@ one day after	tracker	en	One day after
 one day in advance	tracker	en	One day in advance
 only explicitly named users have read access (otherwise everyone)	tracker	en	Only explicitly named users have read access, otherwise everyone
 only for admins, technicians or assigned	tracker	en	Only for admins, technicians or assigned
+only the last comment	tracker	en	Only the last comment
+only the last comment by one of the assigned users	tracker	en	Only the last comment by one of the assigned users
+only the last comment by the creator	tracker	en	Only the last comment by the creator
+only the last public visible comment	tracker	en	Only the last public visible comment
 open(status)	tracker	en	Open
 order	tracker	en	Order
 out of date	tracker	en	Out of date

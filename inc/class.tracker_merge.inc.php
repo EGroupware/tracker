@@ -324,10 +324,6 @@ class tracker_merge extends Api\Storage\Merge
 		$fields['tr_sum_timesheets'] = lang('Used time');
 		$fields['signature'] = lang('Notification signature');
 		$fields['all_comments'] = lang("All comments together, User\tDate\tMessage");
-		$fields['comment/-1/...'] = 'Only the last comment';
-		$fields['comment/-1/creator/...'] = 'Only the last comment by the creator';
-		$fields['comment/-1/assigned_to/...'] = 'Only the last comment by one of the assigned users';
-		$fields['comment/-1/non_restricted/...'] = 'Only the last public visible comment';
 
 		$group = 'tracker';
 		foreach($fields as $name => $label)
@@ -350,6 +346,35 @@ class tracker_merge extends Api\Storage\Merge
 			{
 				$placeholders[$group][] = [
 					'value' => $marker,
+					'label' => $label
+				];
+			}
+		}
+
+		// The last comment, of everyone or a certain kind: a group of its own each, with a placeholder per field
+		$last_comments = [
+			''                => 'Only the last comment',
+			'/creator'        => 'Only the last comment by the creator',
+			'/assigned_to'    => 'Only the last comment by one of the assigned users',
+			'/non_restricted' => 'Only the last public visible comment',
+		];
+		$comment_fields = [
+			'message'    => lang('Message'),
+			'date'       => lang('Date'),
+			'user'       => lang('User'),
+			'restricted' => lang('Restricted comment'),
+		];
+		foreach($last_comments as $kind => $title)
+		{
+			foreach($comment_fields as $field => $label)
+			{
+				// The last public visible comment is never restricted
+				if($kind === '/non_restricted' && $field === 'restricted')
+				{
+					continue;
+				}
+				$placeholders[$title][] = [
+					'value' => $this->prefix($prefix, 'comment/-1' . $kind . '/' . $field, '{'),
 					'label' => $label
 				];
 			}
